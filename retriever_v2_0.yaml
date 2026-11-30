@@ -1,3 +1,4 @@
+openapi: 3.1.0
 info:
   contact:
     email: jcallaghan@scripps.edu
@@ -37,7 +38,22 @@ info:
       default:
         url: https://raw.githubusercontent.com/NCATS-Tangerine/translator-api-registry/master/biothings_explorer/sri-test-bte-ara.json
     version: 2.0.0
-openapi: 3.1.0
+servers:
+- description: DOGSURF Dev instance
+  url: https://dev.retriever.biothings.io/
+  x-maturity: development
+- description: Translator CI instance
+  url: https://retriever.ci.transltr.io/
+  x-maturity: staging
+tags:
+- name: meta_knowledge_graph
+- name: query
+- name: asyncquery
+- name: asyncquery_status
+- name: status
+- name: translator
+- name: trapi
+- name: biothings
 paths:
   /asyncquery:
     post:
@@ -1305,19 +1321,6 @@ paths:
       summary: Status Timeline
       tags:
       - status
-servers:
-- description: DOGSURF AWS Dev instance
-  url: https://dev.retriever.biothings.io/
-  x-maturity: development
-tags:
-- name: meta_knowledge_graph
-- name: query
-- name: asyncquery
-- name: asyncquery_status
-- name: status
-- name: translator
-- name: trapi
-- name: biothings
 components:
   schemas:
     ActiveJobRow:
