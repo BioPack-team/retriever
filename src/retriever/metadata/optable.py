@@ -9,7 +9,7 @@ from typing import NamedTuple, override
 import ormsgpack
 from loguru import logger
 from opentelemetry import trace
-from translator_tom.v1_6 import (
+from translator_tom.v2_0 import (
     Biolink,
     Curie,
     MetaAttribute,
@@ -20,7 +20,7 @@ from translator_tom.v1_6 import (
     QEdge,
     QEdgeID,
     QNodeID,
-    QualifierConstraint,
+    Qualifier,
     QueryGraph,
 )
 
@@ -529,8 +529,9 @@ class OpTableManager(AsyncDaemon):
         """
         if op.tier != tier:
             return False, []
-        if not QualifierConstraint.set_met_by(
-            edge.qualifier_constraints_list, op.qualifiers or []
+        constraints = edge.constraints
+        if not Qualifier.constraint_set_met_by(
+            constraints.qualifiers_list if constraints else [], op.qualifiers or []
         ):
             return False, []
         op_attr_types = {
@@ -539,8 +540,8 @@ class OpTableManager(AsyncDaemon):
             if mattr.constraint_use or False
         }
         unmet = [
-            constr.name
-            for constr in edge.attribute_constraints_list
+            constr.name or constr.id
+            for constr in (constraints.attributes_list if constraints else [])
             if constr.id not in op_attr_types
         ]
         return len(unmet) == 0, unmet
@@ -614,7 +615,7 @@ class OpTableManager(AsyncDaemon):
         unsupported_qedges = dict[
             QEdgeID, UnsupportedConstraint | QueryNotTraversable
         ]()
-        for qedge_id, qedge in qgraph.edges.items():
+        for qedge_id, qedge in qgraph.edges_dict.items():
             operations = []
             try:
                 operations = await self.find_operations(qedge, qgraph, tier)
@@ -656,7 +657,7 @@ class OpTableManager(AsyncDaemon):
                     met = True
                     for constr in constraints:
                         if constr.id not in available_attrs:
-                            unmet_nodes[qnode_id].add(constr.name)
+                            unmet_nodes[qnode_id].add(constr.name or constr.id)
                             met = False
                     if met:
                         nodes_met[qnode_id] = True
@@ -679,12 +680,14 @@ class OpTableManager(AsyncDaemon):
         dict[SPO, MetaEdge],
         dict[SPO, dict[str, set[str] | None]],
         dict[SPO, dict[str, MetaAttribute]],
+        dict[SPO, set[str]],
         set[Biolink.Entity],
     ]:
         """Build merged TRAPI MetaEdges from the operation table."""
         edges = dict[SPO, MetaEdge]()
         edge_qualifiers = dict[SPO, dict[str, set[str] | None]]()
         edge_attributes = dict[SPO, dict[str, MetaAttribute]]()
+        edge_sources = dict[SPO, set[str]]()
         mentioned_nodes = set[Biolink.Entity]()
         for op in op_table.operations_flat.values():
             if tier is not None and op.tier != tier:
@@ -698,12 +701,14 @@ class OpTableManager(AsyncDaemon):
                 meta_edge = edges[spo]
                 qualifiers = edge_qualifiers[spo]
                 attributes = edge_attributes[spo]
+                sources = edge_sources[spo]
             else:
                 meta_edge = MetaEdge.model_construct(
                     subject=sbj, predicate=pred, object=obj, knowledge_types=["lookup"]
                 )
                 qualifiers = dict[str, set[str] | None]()
                 attributes = dict[str, MetaAttribute]()
+                sources = set[str]()
 
             # None applicable_values = "all values"; dominates any enumerated set.
             if op.qualifiers is not None:
@@ -720,12 +725,17 @@ class OpTableManager(AsyncDaemon):
             if op.attributes is not None:
                 attributes.update({attr.hash(): attr for attr in op.attributes})
 
+            # Union contributing sources (beta2 MetaEdge.sources)
+            if op.sources is not None:
+                sources.update(op.sources)
+
             if spo not in edges:
                 edges[spo] = meta_edge
                 edge_qualifiers[spo] = qualifiers
                 edge_attributes[spo] = attributes
+                edge_sources[spo] = sources
 
-        return edges, edge_qualifiers, edge_attributes, mentioned_nodes
+        return edges, edge_qualifiers, edge_attributes, edge_sources, mentioned_nodes
 
     async def get_trapi_metakg(self, tier: TierNumber | None) -> MetaKnowledgeGraph:
         """Convert an OperationTable to a TRAPI MetaKG dict.
@@ -738,6 +748,7 @@ class OpTableManager(AsyncDaemon):
             edges,
             edge_qualifiers,
             edge_attributes,
+            edge_sources,
             mentioned_nodes,
         ) = await self.build_edges(op_table, tier)
         nodes = dict[Biolink.Entity, MetaNode]()
@@ -756,6 +767,8 @@ class OpTableManager(AsyncDaemon):
                 edge.qualifiers = qualifiers
             if len(edge_attributes[spo]):
                 edge.attributes = list(edge_attributes[spo].values())
+            if edge_sources[spo]:
+                edge.sources = sorted(edge_sources[spo])
 
         for category, tier_nodes in op_table.nodes.items():
             if category not in mentioned_nodes:

@@ -1,6 +1,6 @@
 [project]
 name = "retriever"
-version = "1.0.3"
+version = "2.0.0"
 description = "A Translator KP that aims to construct responses composed of knowledge from all other KPs"
 authors = [
     { name = "tokebe", email = "43009413+tokebe@users.noreply.github.com" },
@@ -40,7 +40,7 @@ dependencies = [
     "gitpython>=3.1.46",
     "psutil>=6.1.1",
     "zstd-asgi>=1.0",
-    "translator-tom>=2.0.0",
+    "translator-tom>=2.4.1",
 ]
 
 [project.scripts]

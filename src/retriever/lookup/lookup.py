@@ -10,8 +10,8 @@ import orjson
 import ormsgpack
 import zstandard
 from opentelemetry import context, propagate, trace
-from translator_tom.v1_6 import PathfinderQueryGraph, QueryGraph
-from translator_tom.v1_6.model_dicts import (
+from translator_tom.v2_0 import QueryGraph
+from translator_tom.v2_0.model_dicts import (
     KnowledgeGraphDict,
     LogEntryDict,
     MessageDict,
@@ -19,7 +19,7 @@ from translator_tom.v1_6.model_dicts import (
     ResponseDict,
     ResultDict,
 )
-from translator_tom.v1_6.model_dicts.workflow_operations import OperationDict
+from translator_tom.v2_0.model_dicts.workflow_operations import OperationDict
 
 from retriever.config.general import CONFIG
 from retriever.config.openapi import OPENAPI_CONFIG
@@ -192,10 +192,9 @@ async def lookup(query: QueryInfo) -> tuple[HTTPStatus, ResponseDict]:
         if qgraph is None:
             raise ValueError("Query Graph is None.")
 
-        # Query graph validation that isn't handled by TRAPI model validation
-        if not passes_validation(query.body, response, job_log) or isinstance(
-            qgraph, PathfinderQueryGraph
-        ):
+        # Query graph validation that isn't handled by TRAPI model validation.
+        # A populated `paths` marks a Pathfinder query, which Retriever rejects.
+        if not passes_validation(query.body, response, job_log) or qgraph.paths:
             return tracked_response(
                 HTTPStatus.UNPROCESSABLE_ENTITY, query, response, job_log
             )
@@ -239,7 +238,9 @@ async def lookup(query: QueryInfo) -> tuple[HTTPStatus, ResponseDict]:
         response["description"] = finish_msg
         response["message"]["results"] = results
         response["message"]["knowledge_graph"] = kgraph
-        response["message"]["auxiliary_graphs"] = aux_graphs
+        # TRAPI 2.0: auxiliary_graphs is minProperties 1 — omit when empty.
+        if aux_graphs:
+            response["message"]["auxiliary_graphs"] = aux_graphs
         return tracked_response(HTTPStatus.OK, query, response, job_log)
 
     except Exception:
@@ -271,9 +272,13 @@ def initialize_lookup(query: QueryInfo) -> tuple[str, TRAPILogger, ResponseDict]
             "Received QueryGraph of type None, query graph should be present."
         )
 
-    parameters = Parameters.model_construct(tier=query.tier or 0)
-    if query.body.parameters is not None and query.body.parameters.timeout:
-        parameters.timeout = query.body.parameters.timeout
+    # Echo the client's submitted parameters (TRAPI 2.0 Response.parameters).
+    parameters = (
+        query.body.parameters.model_copy()
+        if query.body.parameters is not None
+        else Parameters.model_construct()
+    )
+    parameters.tier = query.tier or 0  # reflect the resolved tier
 
     workflow = (
         [op.to_dict() for op in query.body.workflow] if query.body.workflow else None
@@ -288,15 +293,15 @@ def initialize_lookup(query: QueryInfo) -> tuple[str, TRAPILogger, ResponseDict]
         schema_version=OPENAPI_CONFIG.x_trapi.version,
         workflow=cast(list[OperationDict], workflow),
     )
-    # parameters, submitter, and job_id are retriever extensions to the TRAPI Response.
     response["parameters"] = parameters.to_dict()  # pyright:ignore[reportGeneralTypeIssues] Extra is allowed
+    # submitter and job_id are Retriever extensions to the TRAPI Response.
     response["submitter"] = get_submitter(query)  # pyright:ignore[reportGeneralTypeIssues] Extra is allowed
     response["job_id"] = job_id  # pyright:ignore[reportGeneralTypeIssues] Extra is allowed
 
     if (
         release_version := tier_manager.get_driver(0).get_release_version()
     ) is not None:
-        response["data_release_versions"] = DataReleaseVersions.model_construct(  # pyright:ignore[reportGeneralTypeIssues] Extra is allowed
+        response["data_release_versions"] = DataReleaseVersions.model_construct(
             translator_kg=release_version
         ).to_dict()
 
@@ -403,8 +408,9 @@ def tracked_response(
 ) -> tuple[HTTPStatus, ResponseDict]:
     """Utility function for response handling."""
     # Filter for desired log_level
+    parameters = query.body.parameters if query.body else None
     desired_log_level = trapi_level_to_int(
-        (query.body.log_level if query.body else None) or "DEBUG"
+        parameters.get_log_level("DEBUG") if parameters else "DEBUG"
     )
     response["logs"] = [
         log

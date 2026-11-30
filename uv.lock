@@ -2036,7 +2036,7 @@ wheels = [
 
 [[package]]
 name = "retriever"
-version = "1.0.3"
+version = "2.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiofiles" },
@@ -2121,7 +2121,7 @@ requires-dist = [
     { name = "ruamel-yaml", specifier = ">=0.18.14" },
     { name = "sentry-sdk", extras = ["fastapi", "httpx", "loguru"], specifier = ">=2.45.0" },
     { name = "starlette", specifier = ">=1.3.1,<2.0.0" },
-    { name = "translator-tom", specifier = ">=2.0.0" },
+    { name = "translator-tom", specifier = ">=2.4.1" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.32.1,<0.33" },
     { name = "uvloop", specifier = ">=0.21.0" },
     { name = "zstandard", specifier = ">=0.24.0" },
@@ -2350,7 +2350,7 @@ wheels = [
 
 [[package]]
 name = "translator-tom"
-version = "2.2.0"
+version = "2.4.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bmt" },
@@ -2364,9 +2364,9 @@ dependencies = [
     { name = "stablehash" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f2/86/8a940179f3a057a71ab414fdad9f970c266838c2c672fed9558c418fe700/translator_tom-2.2.0.tar.gz", hash = "sha256:d1bcf35d09b3ffae61288974ef68425e06fc4d31a0cfaf88878c48392ff07524", size = 285935, upload-time = "2026-09-18T16:43:12.48Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/69/bb/a963ccc325c585c700f0b529d7cc25f238b5c3be84c55a2e2ebefe924db2/translator_tom-2.4.1.tar.gz", hash = "sha256:18eef2450da247a73a2f6d74edbed303c37f8c9777bb975308075d07447da194", size = 299602, upload-time = "2026-11-20T17:21:42.822Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c8/3d/5d02946b72346e7f50d32831b3a2cc5689c5ebc877c4fefbdd77a0a4149d/translator_tom-2.2.0-py3-none-any.whl", hash = "sha256:0074f1850e225b69f921771e1be86cf2d1300e8acd5cea94d09c54fefad61e16", size = 380676, upload-time = "2026-09-18T16:43:11.123Z" },
+    { url = "https://files.pythonhosted.org/packages/11/41/3c726cc89120859b3c0972986fad85fa18016e79ffd101fe6d61571e6a05/translator_tom-2.4.1-py3-none-any.whl", hash = "sha256:5dc2237421e2b5d0a7b3e5bb6c2ee079597d918fac9dc745e44e9013db00983a", size = 384559, upload-time = "2026-11-20T17:21:41.641Z" },
 ]
 
 [[package]]
